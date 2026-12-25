@@ -1,3 +1,5 @@
+<p align="center"><img src="icon/readme-icon.png" width="160" alt="PROLED Eyecandy icon"></p>
+
 # PROLED Eyecandy
 
 A small macOS menu bar app for the built-in PROLED XDR display on MacBook Pro. It has three independent jobs:
@@ -104,7 +106,17 @@ The vivid options are disabled until you choose **Return to vivid settings**. If
 
 The app never edits ICC profiles or Apple's factory calibration. For print proofing or client work, verify the display with a colorimeter, and always choose **Color-accurate mode** or **Standard colors** before calibrating.
 
-## Build and install
+## Install
+
+Requires an Apple silicon Mac with macOS 27 or later. The color and brightness features need a built-in XDR display.
+
+1. Download the zip from [Releases](../../releases/latest) and unzip it.
+2. Move **PROLED Eyecandy** to your Applications folder *before* opening it. **Open at login** needs a permanent location.
+3. Open it. The app is signed ad hoc and not notarized by Apple, so macOS blocks it the first time. Go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
+
+If you would rather not run an unnotarized download, build it yourself.
+
+## Build from source
 
 Requires the Xcode command line tools.
 
@@ -113,7 +125,13 @@ Requires the Xcode command line tools.
 open "$HOME/Applications/PROLED Eyecandy.app"
 ```
 
-This installs to `~/Applications`. Pass a path to install elsewhere: `./build.sh "/path/PROLED Eyecandy.app"`. The build is signed ad hoc and not notarized, so build it yourself instead of sharing the binary.
+This installs to `~/Applications`. Pass a path to install elsewhere: `./build.sh "/path/PROLED Eyecandy.app"`.
+
+To change the icon, replace `icon/icon-master.png` (1024 x 1024, full-bleed), then run:
+
+```sh
+swift icon/make-icns.swift icon/icon-master.png icon/AppIcon.icns
+```
 
 ## Limitations
 
