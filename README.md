@@ -20,7 +20,7 @@ A small macOS menu bar app for the built-in PROLED XDR display on MacBook Pro. I
 | Extra vivid colors | The P3 stretch at 160% strength |
 | Color-accurate mode | Removes the stretch and the brightness boost, then selects a reference preset |
 | Return to vivid settings | Restores the earlier preset, color option and 1,000-nit state |
-| Open at login | Starts the app when you log in |
+| Open at login | Starts the app when you log in, using a LaunchAgent in `~/Library/LaunchAgents` |
 
 Quitting removes the color stretch, restores your brightness and, if color-accurate mode is on, returns to your earlier preset.
 
@@ -120,7 +120,8 @@ This installs to `~/Applications`. Pass a path to install elsewhere: `./build.sh
 - Built-in display only. External monitors are not targeted.
 - The color matrix is shared with macOS Accessibility color filters, so don't use both.
 - If the app is force-quit, the stretch may stay on. Reopen the app and choose **Standard colors**, or log out.
-- Sleep and wake, and **Open at login**, are implemented but not yet tested.
+- Sleep and wake are implemented but not yet tested.
+- Turn off **Open at login** before deleting the app, so its LaunchAgent file is removed too.
 
 ## Private APIs
 

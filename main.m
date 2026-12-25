@@ -1,7 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <MetalKit/MetalKit.h>
 #import <QuartzCore/QuartzCore.h>
-#import <ServiceManagement/ServiceManagement.h>
 
 extern int DisplayServicesGetBrightness(CGDirectDisplayID, float *);
 extern int DisplayServicesSetBrightness(CGDirectDisplayID, float);
@@ -59,6 +58,22 @@ static int presetNamed(CGDirectDisplayID display, NSString *name) {
 static NSString *const kAccurate = @"AccurateMode";
 static NSDictionary *accurateMode(void) { return [NSUserDefaults.standardUserDefaults dictionaryForKey:kAccurate]; }
 
+// A LaunchAgent, because SMAppService refuses the ad hoc signature of local builds.
+static NSString *const kAgentLabel = @"local.proled.brightness.login";
+static NSURL *agentURL(void) {
+    return [NSFileManager.defaultManager.homeDirectoryForCurrentUser URLByAppendingPathComponent:
+            [NSString stringWithFormat:@"Library/LaunchAgents/%@.plist", kAgentLabel]];
+}
+static BOOL opensAtLogin(void) { return [agentURL() checkResourceIsReachableAndReturnError:nil]; }
+static BOOL writeAgent(NSError **error) {
+    NSURL *url = agentURL();
+    NSDictionary *agent = @{@"Label": kAgentLabel, @"ProgramArguments": @[NSBundle.mainBundle.executablePath],
+                            @"RunAtLoad": @YES, @"LimitLoadToSessionType": @"Aqua", @"ProcessType": @"Interactive",
+                            @"AssociatedBundleIdentifiers": @"local.proled.brightness"};
+    return [NSFileManager.defaultManager createDirectoryAtURL:url.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:error]
+        && [agent writeToURL:url error:error];
+}
+
 @interface BrightnessMenu : NSObject <NSApplicationDelegate, MTKViewDelegate, NSMenuDelegate>
 @end
 
@@ -76,6 +91,7 @@ static NSDictionary *accurateMode(void) { return [NSUserDefaults.standardUserDef
     NSDate *_started;
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    if (opensAtLogin()) writeAgent(nil); // Follows the app if it was moved.
     [self restoreBrightness:NO];
     _item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
     NSMenu *menu = [NSMenu new];
@@ -142,7 +158,7 @@ static NSDictionary *accurateMode(void) { return [NSUserDefaults.standardUserDef
         choice.toolTip = adobe || accurate ? nil : @"Select the Apple XDR Display (P3 + Adobe RGB) preset in Displays first.";
     }
     [self applyGamut];
-    _login.state = SMAppService.mainAppService.status == SMAppServiceStatusEnabled;
+    _login.state = opensAtLogin();
 }
 - (void)chooseGamut:(NSMenuItem *)choice {
     [NSUserDefaults.standardUserDefaults setInteger:choice.tag forKey:@"GamutStrength"];
@@ -200,9 +216,8 @@ static NSDictionary *accurateMode(void) { return [NSUserDefaults.standardUserDef
     });
 }
 - (void)toggleLogin:(id)sender {
-    SMAppService *service = SMAppService.mainAppService;
     NSError *error;
-    if (service.status == SMAppServiceStatusEnabled ? ![service unregisterAndReturnError:&error] : ![service registerAndReturnError:&error]) {
+    if (opensAtLogin() ? ![NSFileManager.defaultManager removeItemAtURL:agentURL() error:&error] : !writeAgent(&error)) {
         NSAlert *alert = [NSAlert new]; alert.messageText = @"Open at login"; alert.informativeText = error.localizedDescription;
         [alert runModal];
     }
@@ -339,6 +354,9 @@ static NSDictionary *accurateMode(void) { return [NSUserDefaults.standardUserDef
 
 int main(void) {
     @autoreleasepool {
+        NSString *identifier = NSBundle.mainBundle.bundleIdentifier;
+        if (identifier) for (NSRunningApplication *other in [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier])
+            if (other.processIdentifier != getpid()) return 0; // Already running.
         NSApplication *app = NSApplication.sharedApplication;
         BrightnessMenu *delegate = [BrightnessMenu new];
         app.delegate = delegate;
